@@ -205,7 +205,152 @@ curl: (56) Recv failure: Connection reset by peer
 └─$ docker rm -f custom-nginx-t2 
 custom-nginx-t2
 ```
-# Задача 5
-С `docker compose` проблем нет, я разворачиваю сервер под домен imarsel.ru вместе с traefik. И нет, я не буду ставить portainer.
 
-...Ищу способ отмазаться потому что под это задание времени не осталось.(
+# Задача 5
+## 1-й шаг
+Запустился `compose.yaml`, потому что он предпочтителен docker compose.
+
+## 2-й шаг
+Добавим в `compose.yml` сверху всего:
+```yaml
+include:
+  - docker-compose.yml
+```
+
+## 3-й шаг
+```sh
+┌──(alex~z490ud)-[~/…/Projects/Docker/1/custom-nginx]
+└─$ docker tag custom-nginx-nginx:latest localhost:5000/custom-nginx:latest 
+┌──(alex~z490ud)-[~/…/Projects/Docker/1/custom-nginx]
+└─$ docker push localhost:5000/custom-nginx:latest
+The push refers to repository [localhost:5000/custom-nginx]
+f2f0cba15f6c: Pushed 
+2e174fd56089: Pushed 
+727839498dfa: Pushed 
+508937af8963: Pushed 
+e9b5d470f331: Pushed 
+5e1b8f458cec: Pushed 
+d89e58119fc7: Pushed 
+eb5f13bce993: Pushed 
+latest: digest: sha256:d1ea3a32a0c75ef3e9814f7d9246b507af688f63b5383ebd3c72ffed791d5ebf size: 1985
+┌──(alex~z490ud)-[~/…/Projects/Docker/1/custom-nginx]
+└─$ curl localhost:5000/v2/_catalog
+{"repositories":["custom-nginx"]}
+```
+Выше, последней командой с помощью curl проверили что в репозитории есть наш образ.
+
+## 4-й шаг
+Произвёл настройку, вошёл. Всё ок.
+
+
+## 5-й шаг
+Задеплоил с именем `something`.
+
+## 6-й шаг
+Страницы `http://127.0.0.1:9000/#!/2/docker/containers` не существует. Ну, не в том плане что не работает portainer, в том, что перебрасывает на главную страницу portainer. Почему? Потому что у меня id оказался не 2, а 3. То есть должно быть `http://127.0.0.1:9000/#!/3/docker/containers/`.
+
+## 6-й шаг
+```conf
+AppArmorProfile:"docker-default",
+Args:[
+"nginx",
+"-g",
+"daemon off;"
+],
+Config:{
+AttachStderr:true,
+AttachStdin:false,
+AttachStdout:true,
+Cmd:[
+"nginx",
+"-g",
+"daemon off;"
+],
+Domainname:"",
+Entrypoint:[
+"/docker-entrypoint.sh"
+],
+Env:[
+"PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+"NGINX_VERSION=1.29.0",
+"NJS_VERSION=0.9.0",
+"NJS_RELEASE=1~bookworm",
+"PKG_RELEASE=1~bookworm",
+"DYNPKG_RELEASE=1~bookworm"
+],
+ExposedPorts:{
+80/tcp:{
+}
+},
+Hostname:"071b7c6f991e",
+Image:"127.0.0.1:5000/custom-nginx",
+Labels:{
+com.docker.compose.config-hash:"8b9fe9ab3a7934244a4cb3d97ea83abe99d1849b88a7d7931370a021dd008c42",
+com.docker.compose.container-number:"1",
+com.docker.compose.depends_on:"",
+com.docker.compose.image:"sha256:5cdaa6c69ae467207c7dacd5d5d1360fdd6b4787b74149fdf3b03639e19baadc",
+com.docker.compose.oneoff:"False",
+com.docker.compose.project:"something",
+com.docker.compose.project.config_files:"/data/compose/2/docker-compose.yml",
+com.docker.compose.project.working_dir:"/data/compose/2",
+com.docker.compose.service:"nginx",
+com.docker.compose.version:"",
+maintainer:"NGINX Docker Maintainers <docker-maint@nginx.com>"
+},
+OpenStdin:false,
+StdinOnce:false,
+StopSignal:"SIGQUIT",
+Tty:false,
+User:"",
+Volumes:null,
+WorkingDir:""
+},
+Created:"2026-05-24T13:44:17.457369803Z",
+Driver:"overlay2",
+```
+
+## 7-й шаг
+Удалил `compose.yml`:
+
+```sh
+┌──(alex~z490ud)-[~/…/Домашка/4/task5]
+└─$ rm compose.yml
+```
+
+Запустил `docker compose up -d` - получил warning:
+
+```sh
+┌──(alex~z490ud)-[~/…/Домашка/4/task5]
+└─$ docker compose up -d
+time="2026-05-24T16:24:08+02:00" level=warning msg="Found orphan containers ([task5-portainer-1]) for this project. If you removed or renamed this service in your compose file, you can run this command with the --remove-orphans flag to clean it up."
+ Container task5-registry-1  Running
+```
+
+`compose.yml` удалён, сервис `portainer` больше не описан в компоузе, но контейнер `task5-portainer-1` остался запущенным - Docker считает его "orphan".
+
+Выполнил предложенное действие - запустил с флагом `--remove-orphans`:
+
+```sh
+┌──(alex~z490ud)-[~/…/Домашка/4/task5]
+└─$ docker compose up -d --remove-orphans
+ Container task5-portainer-1  Stopping
+ Container task5-portainer-1  Stopped
+ Container task5-portainer-1  Removing
+ Container task5-portainer-1  Removed
+ Container task5-registry-1   Running
+```
+
+Погасил compose-проект одной командой `docker compose down`:
+
+```sh
+┌──(alex~z490ud)-[~/…/Домашка/4/task5]
+└─$ docker compose down
+ Container task5-registry-1  Stopping
+ Container task5-registry-1  Stopped
+ Container task5-registry-1  Removing
+ Container task5-registry-1  Removed
+ Network task5_default       Removing
+ Network task5_default       Removed
+```
+
+Проект полностью остановлен и удалён.
